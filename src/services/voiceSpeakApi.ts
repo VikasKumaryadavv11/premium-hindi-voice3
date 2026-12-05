@@ -1,5 +1,5 @@
 // Voice Speak AI Service Client
-// Handles both backend proxy (/api/generate-speech) and direct fallback with robust error handling and MP3 encoding.
+// Calls the server-side proxy only. The provider API key never reaches the browser.
 
 import { Mp3Encoder } from '@breezystack/lamejs';
 import { EmotionType, ReferenceVoiceAnalysis } from '../types/voiceStudio';
@@ -15,7 +15,6 @@ export interface GenerateSpeechOptions {
   warmth?: number;
   emotion?: EmotionType | string;
   referenceProfile?: ReferenceVoiceAnalysis;
-  customApiKey?: string;
 }
 
 export interface GeneratedSpeechResult {
@@ -147,36 +146,13 @@ export function pcmToWavBlob(pcmData: Uint8Array, sampleRate: number = 24000): B
 }
 
 export class VoiceSpeakApiService {
-  private defaultApiKey: string;
-
-  constructor() {
-    const metaEnv = (import.meta as unknown as { env?: Record<string, string> }).env;
-    this.defaultApiKey = metaEnv?.VITE_VOICE_SPEAK_API_KEY || '';
-  }
-
-  public getEffectiveApiKey(customKey?: string): string {
-    return (customKey && customKey.trim()) ? customKey.trim() : this.defaultApiKey;
-  }
-
-  // Direct integration with Voice Speak AI Model
   public async generateSpeech(options: GenerateSpeechOptions): Promise<GeneratedSpeechResult> {
-    const {
-      text,
-      voice,
-      gender,
-      speed: _speed = 1.0,
-      pitch: _pitch = 1.0,
-      depth: _depth = 90,
-      emotion: _emotion = 'Deep Narrative',
-      referenceProfile: _referenceProfile,
-      customApiKey,
-    } = options;
+    const { text } = options;
 
     if (!text || !text.trim()) {
       throw new Error('Please enter text to generate speech.');
     }
 
-    // Step 1: Try backend /api/generate-speech first if hosted with server
     try {
       const backendRes = await fetch('/api/generate-speech', {
         method: 'POST',
@@ -190,105 +166,13 @@ export class VoiceSpeakApiService {
           return this.processAudioResponse(data.audioBase64, data.mimeType, data.modelUsed);
         }
       }
-    } catch {
-      // Backend not running (standard in static Vite dev/preview) -> Proceed to direct model call
-    }
-
-    // Step 2: Direct call to Voice Speak model with secure environment key
-    const apiKey = this.getEffectiveApiKey(customApiKey);
-    if (!apiKey) {
-      throw new Error('Voice Speak API key is missing. Please check your configuration.');
-    }
-
-    // Exact user text - speak ONLY the exact text entered by the user, word for word.
-    const exactCleanText = text.trim();
-
-    // Map voice name to prebuilts:
-    // Male options: Fenrir (deep baritone), Charon (authoritative broadcaster), Puck (conversational/upbeat)
-    // Female options: Aoede (warm storyteller), Kore (calm assistant)
-    let prebuiltVoice = voice;
-    if (!['Fenrir', 'Charon', 'Puck', 'Aoede', 'Kore'].includes(voice)) {
-      prebuiltVoice = gender === 'female' ? 'Aoede' : 'Fenrir';
-    }
-
-    // Model hierarchy with automatic fallback:
-    const modelsToTry = [
-      'gemini-2.5-flash-preview-tts',
-      'gemini-3.8-flash-tts',
-      'gemini-3.1-flash-tts-preview',
-    ];
-
-    let lastError: Error | null = null;
-    let audioBase64: string | null = null;
-    let mimeType = 'audio/wav';
-    let successfulModel = '';
-
-    for (const model of modelsToTry) {
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'x-goog-api-key': apiKey,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            contents: [{
-              parts: [{ text: exactCleanText }],
-            }],
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: {
-                    voiceName: prebuiltVoice,
-                  },
-                },
-              },
-            },
-          }),
-        });
-
-        if (!res.ok) {
-          const errBody = await res.text();
-          let parsedMsg = `HTTP ${res.status}: ${res.statusText}`;
-          try {
-            const errJson = JSON.parse(errBody);
-            if (errJson.error?.message) {
-              parsedMsg = errJson.error.message;
-            }
-          } catch {
-            // keep raw
-          }
-          lastError = new Error(`Voice Speak (${model}) failed: ${parsedMsg}`);
-          continue;
-        }
-
-        const json = await res.json();
-        const part = json?.candidates?.[0]?.content?.parts?.[0];
-        if (part?.inlineData?.data) {
-          audioBase64 = part.inlineData.data;
-          mimeType = part.inlineData.mimeType || 'audio/wav';
-          successfulModel = model;
-          break;
-        } else {
-          lastError = new Error(`Model ${model} returned response without audio data.`);
-        }
-      } catch (err: any) {
-        lastError = err;
-      }
-    }
-
-    if (!audioBase64) {
-      throw (
-        lastError ||
-        new Error(
-          'Failed to connect to Voice Speak model. Please check your internet connection or API key.'
-        )
+    } catch (error) {
+      throw new Error(
+        error instanceof Error
+          ? `Speech service unavailable: ${error.message}`
+          : 'Speech service unavailable. Please try again.'
       );
     }
-
-    return this.processAudioResponse(audioBase64, mimeType, successfulModel);
   }
 
   // Process audio base64 data into playable WAV Blob and high-quality MP3 Blob
@@ -344,48 +228,6 @@ export class VoiceSpeakApiService {
     };
   }
 
-  // Quick API Connection Verification
-  public async testConnection(customApiKey?: string): Promise<{ success: boolean; message: string; model: string }> {
-    const key = this.getEffectiveApiKey(customApiKey);
-    if (!key) {
-      return {
-        success: false,
-        message: 'API Key is empty. Please provide a valid Voice Speak API key.',
-        model: 'None',
-      };
-    }
-
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=5`;
-      const res = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'x-goog-api-key': key,
-        },
-      });
-
-      if (!res.ok) {
-        const errText = await res.text();
-        return {
-          success: false,
-          message: `Authentication Failed (${res.status}): ${errText.slice(0, 150)}`,
-          model: 'Voice Speak',
-        };
-      }
-
-      return {
-        success: true,
-        message: 'Successfully authenticated with Voice Speak AI Model (2.5 & 3.8 Flash TTS online).',
-        model: 'Voice Speak (gemini-3.8-flash-tts)',
-      };
-    } catch (err: any) {
-      return {
-        success: false,
-        message: `Network error reaching Voice Speak servers: ${err.message}`,
-        model: 'Unknown',
-      };
-    }
-  }
 }
 
 export const voiceSpeakApi = new VoiceSpeakApiService();

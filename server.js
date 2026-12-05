@@ -55,15 +55,14 @@ app.post('/api/generate-speech', async (req, res) => {
       pitch = 1.0,
       depth = 90,
       emotion = 'Deep Narrative',
-      referenceProfile,
-      customApiKey
+      referenceProfile
     } = req.body;
 
     if (!text || !text.trim()) {
       return res.status(400).json({ error: 'Text prompt is required for speech generation.' });
     }
 
-    const apiKey = customApiKey || DEFAULT_API_KEY;
+    const apiKey = DEFAULT_API_KEY;
     if (!apiKey) {
       return res.status(500).json({ error: 'Voice Speak API key is missing. Please configure it in your environment.' });
     }

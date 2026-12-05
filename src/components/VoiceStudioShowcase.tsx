@@ -119,16 +119,13 @@ export const VoiceStudioShowcase: React.FC<VoiceStudioShowcaseProps> = ({
     }, 200);
   };
 
-  // Voice Speak API Code Snippets with provided API key and model
+  // Secure backend proxy examples. Provider credentials stay on the server.
   const codeSnippets = {
     python: `# Voice Speak AI - Python Integration
 import requests
 import json
 import base64
-import os
-
-API_KEY = os.environ["VOICE_SPEAK_API_KEY"]
-URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent"
+URL = "/api/generate-speech"
 
 payload = {
     "contents": [{
@@ -149,11 +146,7 @@ ${textInput.replace(/"/g, '\\"')}"""
     }
 }
 
-response = requests.post(
-    URL,
-    headers={"x-goog-api-key": API_KEY, "Content-Type": "application/json"},
-    json=payload
-)
+response = requests.post(URL, json=payload)
 
 data = response.json()
 audio_base64 = data["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]
@@ -165,16 +158,12 @@ print("Voice Speak speech generated successfully!")`,
     node: `// Voice Speak AI - Node.js / TypeScript Integration
 import fs from 'fs';
 
-const API_KEY = process.env.VOICE_SPEAK_API_KEY;
-const URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent";
+const URL = "/api/generate-speech";
 
 async function generateVoiceSpeak() {
   const response = await fetch(URL, {
     method: "POST",
-    headers: {
-      "x-goog-api-key": API_KEY,
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       contents: [{
         parts: [{
@@ -205,8 +194,7 @@ async function generateVoiceSpeak() {
 generateVoiceSpeak();`,
 
     curl: `# Voice Speak AI - cURL Direct Request
-curl -X POST "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent" \\
-  -H "x-goog-api-key: $VOICE_SPEAK_API_KEY" \\
+curl -X POST "http://localhost:3001/api/generate-speech" \\
   -H "Content-Type: application/json" \\
   -d '{
     "contents": [{
