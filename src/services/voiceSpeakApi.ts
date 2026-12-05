@@ -175,6 +175,34 @@ export class VoiceSpeakApiService {
     }
   }
 
+  // Verify the server-side configuration without sending a key from the browser.
+  public async testConnection(): Promise<{ success: boolean; message: string; model: string }> {
+    try {
+      const response = await fetch('/api/health');
+      const data = await response.json();
+
+      if (!response.ok || !data.keyConfigured) {
+        return {
+          success: false,
+          message: 'Backend is reachable, but the server-side API key is not configured.',
+          model: data.model || 'Unknown',
+        };
+      }
+
+      return {
+        success: true,
+        message: 'Backend is online and the server-side API key is configured.',
+        model: data.model || 'Voice Speak',
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Backend health check failed.',
+        model: 'Unknown',
+      };
+    }
+  }
+
   // Process audio base64 data into playable WAV Blob and high-quality MP3 Blob
   private processAudioResponse(
     audioBase64: string,

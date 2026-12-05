@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  X, Key, Check, Copy, Calendar, Building, Mail, User, ShieldCheck, 
+  X, Key, Check, Calendar, Building, Mail, User, ShieldCheck, 
   Activity, CheckCircle2, AlertTriangle, RefreshCw
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -22,11 +22,8 @@ export const Modals: React.FC<ModalsProps> = ({
   lang: _lang,
 }) => {
   // Voice Speak API Settings State
-  const defaultKey = '';
-  const [apiKeyInput, setApiKeyInput] = useState<string>(defaultKey);
   const [isTestingKey, setIsTestingKey] = useState<boolean>(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string; model: string } | null>(null);
-  const [copiedKey, setCopiedKey] = useState<boolean>(false);
 
   // Enterprise Modal State
   const [demoSubmitted, setDemoSubmitted] = useState(false);
@@ -42,7 +39,7 @@ export const Modals: React.FC<ModalsProps> = ({
     setIsTestingKey(true);
     setTestResult(null);
     try {
-      const res = await voiceSpeakApi.testConnection(apiKeyInput);
+      const res = await voiceSpeakApi.testConnection();
       setIsTestingKey(false);
       setTestResult(res);
       if (res.success) {
@@ -65,12 +62,6 @@ export const Modals: React.FC<ModalsProps> = ({
         model: 'Unknown',
       });
     }
-  };
-
-  const handleCopyKey = () => {
-    navigator.clipboard.writeText(apiKeyInput);
-    setCopiedKey(true);
-    setTimeout(() => setCopiedKey(false), 2000);
   };
 
   const handleDemoSubmit = (e: React.FormEvent) => {
@@ -154,32 +145,9 @@ export const Modals: React.FC<ModalsProps> = ({
               )}
             </div>
 
-            {/* API Key Box */}
-            <div className="space-y-3 mb-5">
-              <label className="block text-xs font-semibold text-slate-300">
-                Active Voice Speak API Key:
-              </label>
-              <div className="p-2 rounded-xl bg-[#06080e] border border-white/10 flex items-center gap-2">
-                <input
-                  type="text"
-                  value={apiKeyInput}
-                  onChange={(e) => setApiKeyInput(e.target.value)}
-                  className="bg-transparent text-xs font-mono text-amber-200 px-2 py-1 flex-1 focus:outline-none focus:ring-1 focus:ring-orange-500 rounded"
-                  placeholder="Enter Voice Speak API Key"
-                />
-                <button
-                  onClick={handleCopyKey}
-                  className="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-400 text-white font-bold text-xs flex items-center gap-1 transition-colors shrink-0"
-                >
-                  {copiedKey ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedKey ? 'Copied' : 'Copy'}</span>
-                </button>
-              </div>
-
-              <p className="text-[11px] text-slate-400">
-                This key is connected to the Voice Speak TTS model endpoints for natural Indian speech generation.
-              </p>
-            </div>
+            <p className="text-[11px] text-slate-400 mb-5">
+              The API key is securely stored server-side and is never requested or exposed in the browser.
+            </p>
 
             {/* Test Connection Button & Actions */}
             <div className="flex flex-col sm:flex-row items-center gap-2.5">
